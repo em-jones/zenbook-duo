@@ -1,31 +1,58 @@
 # zenbook-duo-2024-ux8406ma-linux
 
+Adapted to run under **sway** (originally written against GNOME/mutter). Display
+and input-mapping commands use `swaymsg` + `jq` against `swaymsg -t get_outputs`
+instead of `gnome-monitor-config`/dconf.
+
 Features:
 * brightness sync (any)
 * battery limiter (any)
-* touch/pen panels mapping (GNOME-specific, requires GNOME 46 or a backported Mutter patch)
-* automatic bottom screen on/off (GNOME-specific)
-* automatic rotation (GNOME-specific)
+* touch/pen panels mapping (sway, via `input <id> map_to_output`)
+* automatic bottom screen on/off (sway, via `swaymsg output`)
+* automatic rotation (sway, via `swaymsg output ... transform`)
+
+`~/.config/sway/config` binds `$mod+Shift+d` to `duo toggle`.
 
 ## panel mapping
 
-`duo set-tablet-mapping` will set necessary dconf settings, but for them to work you need a Mutter with a patch from https://gitlab.gnome.org/GNOME/mutter/-/merge_requests/3556 and libwacom with this patch https://github.com/linuxwacom/libwacom/pull/640 . Both are merged upstream, so you can just wait.
+`duo set-tablet-mapping` maps the top/bottom stylus devices to `eDP-1`/`eDP-2`
+via `swaymsg input "<identifier>" map_to_output <output>`. The stylus/touch
+`identifier` strings are hardcoded near the top of `duo` — if you're on
+different hardware, find yours with `swaymsg -t get_inputs | jq -r '.[].identifier'`
+and update `tablet_top`, `tablet_bottom`, `touch_bottom`.
 
-## bottom screen toggle on GNOME
+## bottom screen toggle on sway
 
-Make sure gnome-monitor-config, usbutils and inotify-tools are installed, the script relies on the `gnome-monitor-config`, `lsusb` and `inotifywait` commands from them.
+Make sure `jq`, `usbutils` and `inotify-tools` are installed — the script relies
+on `swaymsg`, `jq`, `lsusb` and `inotifywait`.
 
-Before the next steps, you may need or want to change the scaling settings or change the config at the top of `duo` based on the version of the duo that you have (1080p vs 3k display models)
+Before the next steps, you may need or want to change the scaling settings or
+change the config at the top of `duo` based on the version of the duo that you
+have (1080p vs 3k display models). Resolution strings must match a mode sway
+reports, e.g. `swaymsg -t get_outputs | jq -r '.[].modes'`.
 
-For automatic screen management run `duo watch-displays` somewhere at the start of your GNOME session.
+For automatic screen management run `duo watch-displays` somewhere at the start
+of your sway session (e.g. an `exec` line in `~/.config/sway/config`).
 
-For manual screen management there are `duo top`, `duo bottom`, `duo both` and `duo toggle` (toggles between top and both) commands.
+For manual screen management there are `duo top`, `duo bottom`, `duo both` and
+`duo toggle` (toggles between top and both) commands.
 
-In addition there's also `duo toggle-bottom-touch` to toggle touch for the bottom screen, so you can draw with a pen while resting your hand on the screen.
+In addition there's also `duo toggle-bottom-touch` to toggle touch for the
+bottom screen, so you can draw with a pen while resting your hand on the
+screen.
 
 ## automatic rotation
 
-Make sure iio-sensor-proxy is installed, the script relies on `monitor-sensor` command from it. Once it's installed and you followed the steps above for dualscreen setup just run `duo watch-rotation` somewhere at the start of your GNOME session.
+Make sure iio-sensor-proxy is installed, the script relies on `monitor-sensor`
+command from it. Once it's installed and you followed the steps above for
+dualscreen setup just run `duo watch-rotation` somewhere at the start of your
+sway session.
+
+`left-up`/`right-up` use sway's numeric `transform` values (`90`/`270`), which
+follow the same wl_output enum GNOME/mutter uses internally — but this hasn't
+been verified against the accelerometer's actual orientation reports on this
+hardware. If the display ends up upside-down relative to the physical rotation,
+swap the `90`/`270` values in the `left-up`/`right-up` cases of `duo`.
 
 ## brightness sync
 
